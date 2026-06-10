@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+
+  --color-ink: #11151c;
+  --color-ink-soft: #4b5563;
+  --color-canvas: #f4f5f1;
+  --color-surface: #ffffff;
+  --color-line: #e4e6e0;
+
+  --color-accent: #0f766e;
+  --color-accent-strong: #115e59;
+  --color-accent-soft: #ccfbf1;
+
+  --color-rag-green: #15803d;
+  --color-rag-green-soft: #dcfce7;
+  --color-rag-amber: #b45309;
+  --color-rag-amber-soft: #fef3c7;
+  --color-rag-red: #b91c1c;
+  --color-rag-red-soft: #fee2e2;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+  font-feature-settings: "ss01";
+}
+
+.card {
+  @apply rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(17,21,28,0.04)];
+}
+
+.input {
+  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 placeholder:text-ink-soft/60;
+}
+
+.label {
+  @apply mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-soft;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition hover:bg-accent-strong active:scale-[0.98] disabled:opacity-50;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink transition hover:border-accent hover:text-accent active:scale-[0.98];
+}
+
+.prose-plain {
+  @apply text-sm leading-relaxed text-ink whitespace-pre-wrap;
+}
