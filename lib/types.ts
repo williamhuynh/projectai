@@ -64,6 +64,44 @@ export type Artefact = {
   external_url: string | null;
   visibility: Visibility;
   version: string;
+  content_text: string | null;
+  ai_summary: string | null;
+  created_at: string;
+};
+
+export type Milestone = {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string;
+  due_date: string | null;
+  status: "upcoming" | "in_progress" | "done" | "slipped";
+  visibility: Visibility;
+  created_at: string;
+};
+
+export type Risk = {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string;
+  severity: "low" | "medium" | "high" | "critical";
+  likelihood: "low" | "medium" | "high";
+  status: "open" | "mitigating" | "closed";
+  owner: string;
+  mitigation: string;
+  visibility: Visibility;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Activity = {
+  id: string;
+  project_id: string;
+  actor: string | null;
+  kind: string;
+  summary: string;
+  visibility: Visibility;
   created_at: string;
 };
 

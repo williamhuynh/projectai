@@ -215,7 +215,7 @@ async function main() {
   ]);
 
   console.log("Adding artefacts…");
-  await admin.from("artefacts").insert([
+  const { data: seededArtefacts } = await admin.from("artefacts").insert([
     {
       project_id: p1.id,
       title: "Solution design — Customer Service Agent",
@@ -290,6 +290,113 @@ async function main() {
       version: "v1",
       created_by: ids.admin,
     },
+  ]).select("id, title");
+
+  // Simulate the AI ingestion output on one artefact so read_artefact and
+  // content search have something to demo against.
+  const archPack = (seededArtefacts ?? []).find(
+    (a) => a.title === "Architecture pack — RAG platform"
+  );
+  if (archPack) {
+    await admin
+      .from("artefacts")
+      .update({
+        ai_summary:
+          "Reference architecture for Meridian's policy-document RAG platform: a table-aware ingestion pipeline, hybrid BM25+embedding retrieval with cross-encoder reranking, a clause-level citation pipeline, and access control mirrored from the source document repository.",
+        content_text: [
+          "ARCHITECTURE PACK — RAG PLATFORM (v3)",
+          "",
+          "1. INGESTION PIPELINE",
+          "- Source: SharePoint document libraries (12,400 policy documents, PDF)",
+          "- Chunking: table-aware strategy; policies are ~60% tabular content. Tables serialised row-wise with header context.",
+          "- Metadata extracted per chunk: policy type, underwriting year, region, product line.",
+          "- Refresh: nightly delta sync; full re-index monthly.",
+          "",
+          "2. RETRIEVAL",
+          "- Hybrid: BM25 (keyword) + embedding similarity, reciprocal rank fusion.",
+          "- Cross-encoder reranker over top-50 fused candidates; top-8 passed to generation.",
+          "- Measured on 200-question gold set: pure vector 71% answer accuracy; hybrid + rerank 89%.",
+          "",
+          "3. GENERATION",
+          "- Claude with mandatory citation format [doc-id §clause].",
+          "- Hard rule: no answer without at least one retrievable source — otherwise refuse and suggest reformulation.",
+          "",
+          "4. ACCESS CONTROL",
+          "- Chunk-level ACLs mirrored from SharePoint permissions at index time; filter applied at retrieval, not post-generation.",
+          "",
+          "5. OPERATIONS",
+          "- Eval harness in CI; regression gate at -2pp accuracy.",
+          "- Cost: ~£0.04/query at launch volumes.",
+        ].join("\n"),
+      })
+      .eq("id", archPack.id);
+  }
+
+  console.log("Adding milestones…");
+  await admin.from("milestones").insert([
+    { project_id: p1.id, title: "Discovery & design sign-off", due_date: "2026-03-27", status: "done" },
+    { project_id: p1.id, title: "Order status flow live in test", due_date: "2026-04-24", status: "done" },
+    { project_id: p1.id, title: "Returns flow live in test", due_date: "2026-05-29", status: "done" },
+    { project_id: p1.id, title: "Product questions flow complete", due_date: "2026-06-19", status: "in_progress" },
+    { project_id: p1.id, title: "End-to-end integration testing", due_date: "2026-07-03", status: "upcoming", description: "Depends on Northwind OMS test environment." },
+    { project_id: p1.id, title: "Go-live & hypercare start", due_date: "2026-07-24", status: "upcoming" },
+    { project_id: p3.id, title: "Stakeholder interviews complete", due_date: "2026-06-09", status: "done" },
+    { project_id: p3.id, title: "Opportunity sizing workshop", due_date: "2026-06-17", status: "upcoming" },
+    { project_id: p3.id, title: "Final recommendations report", due_date: "2026-06-26", status: "upcoming" },
+  ]);
+
+  console.log("Adding risks…");
+  await admin.from("risks").insert([
+    {
+      project_id: p1.id,
+      title: "OMS test environment delay",
+      description:
+        "Northwind's order-management test environment is two weeks late, compressing the integration test window before the peak-season freeze.",
+      severity: "high",
+      likelihood: "high",
+      status: "mitigating",
+      owner: "Northwind IT (escalated to steering)",
+      mitigation:
+        "Mocked OMS integration layer keeps build unblocked; integration test plan re-sequenced to start with returns service.",
+      visibility: "client",
+      created_by: ids.admin,
+    },
+    {
+      project_id: p1.id,
+      title: "Peak-season change freeze",
+      description:
+        "All production changes freeze from 1 November. If go-live slips past September, launch moves to January.",
+      severity: "medium",
+      likelihood: "medium",
+      status: "open",
+      owner: "Delivery lead",
+      mitigation: "Hypercare planned to complete by mid-September, six weeks of buffer.",
+      visibility: "client",
+      created_by: ids.admin,
+    },
+    {
+      project_id: p1.id,
+      title: "Eval coverage of edge-case intents",
+      description:
+        "Long-tail intents (gift cards, international orders) are under-represented in the eval set; deflection quality unknown for ~8% of volume.",
+      severity: "medium",
+      likelihood: "high",
+      status: "open",
+      owner: "Taylor Team",
+      mitigation: "Sampling 200 production transcripts from Northwind's current tooling to extend the gold set.",
+      visibility: "internal",
+      created_by: ids.team,
+    },
+  ]);
+
+  console.log("Adding activity…");
+  await admin.from("activity").insert([
+    { project_id: p1.id, actor: ids.admin, kind: "report_published", summary: "published status report “Weekly status — w/c 1 June”", visibility: "client" },
+    { project_id: p1.id, actor: ids.team, kind: "artefact_added", summary: "added artefact “Eval results — sprint 3”", visibility: "internal" },
+    { project_id: p1.id, actor: ids.admin, kind: "milestone_done", summary: "completed milestone “Returns flow live in test”", visibility: "client" },
+    { project_id: p1.id, actor: ids.admin, kind: "risk_raised", summary: "raised risk “OMS test environment delay”", visibility: "client" },
+    { project_id: p2.id, actor: ids.team, kind: "knowledge_updated", summary: "added knowledge entry “Gold-set evals before building”", visibility: "internal" },
+    { project_id: p3.id, actor: ids.admin, kind: "milestone_done", summary: "completed milestone “Stakeholder interviews complete”", visibility: "internal" },
   ]);
 
   console.log("Adding decisions…");

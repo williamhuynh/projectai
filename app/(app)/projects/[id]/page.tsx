@@ -5,7 +5,16 @@ import { getProfile, isInternal } from "@/lib/auth";
 import { EmptyState, RagBadge, VisibilityBadge } from "@/components/ui";
 import { ARTEFACT_TYPE_LABELS, formatDate, timeAgo } from "@/lib/labels";
 import { addMember, removeMember } from "@/lib/actions";
-import type { Artefact, Decision, Profile, Project, StatusReport } from "@/lib/types";
+import Milestones from "@/components/Milestones";
+import ActivityFeed, { type ActivityRow } from "@/components/ActivityFeed";
+import type {
+  Artefact,
+  Decision,
+  Milestone,
+  Profile,
+  Project,
+  StatusReport,
+} from "@/lib/types";
 
 export default async function ProjectOverviewPage({
   params,
@@ -22,6 +31,8 @@ export default async function ProjectOverviewPage({
     { data: artefacts },
     { data: decisions },
     { data: members },
+    { data: milestones },
+    { data: activity },
   ] = await Promise.all([
     supabase.from("projects").select("*").eq("id", id).single(),
     supabase
@@ -46,6 +57,17 @@ export default async function ProjectOverviewPage({
       .from("project_members")
       .select("member_role, profiles(id, full_name, email, role, organisation)")
       .eq("project_id", id),
+    supabase
+      .from("milestones")
+      .select("*")
+      .eq("project_id", id)
+      .order("due_date", { ascending: true, nullsFirst: false }),
+    supabase
+      .from("activity")
+      .select("id, kind, summary, created_at, profiles:actor(full_name)")
+      .eq("project_id", id)
+      .order("created_at", { ascending: false })
+      .limit(8),
   ]);
 
   if (!project) notFound();
@@ -77,6 +99,12 @@ export default async function ProjectOverviewPage({
             <p className="prose-plain">{p.description}</p>
           </section>
         ) : null}
+
+        <Milestones
+          projectId={id}
+          milestones={(milestones ?? []) as Milestone[]}
+          internal={internal}
+        />
 
         <section className="card p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -280,6 +308,15 @@ export default async function ProjectOverviewPage({
               </div>
             </form>
           ) : null}
+        </section>
+
+        <section className="card overflow-hidden">
+          <h2 className="px-5 pt-5 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
+            Recent activity
+          </h2>
+          <div className="mt-2">
+            <ActivityFeed items={(activity ?? []) as unknown as ActivityRow[]} />
+          </div>
         </section>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile, isInternal } from "@/lib/auth";
 import { EmptyState, VisibilityBadge } from "@/components/ui";
 import { ARTEFACT_TYPE_LABELS, timeAgo } from "@/lib/labels";
-import { deleteArtefact } from "@/lib/actions";
+import { deleteArtefact, reingestArtefact } from "@/lib/actions";
 import type { Artefact } from "@/lib/types";
 
 export const metadata = { title: "Artefacts" };
@@ -82,11 +82,24 @@ export default async function ArtefactsPage({
                       {a.description}
                     </p>
                   ) : null}
+                  {a.ai_summary ? (
+                    <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-accent-soft/60 px-2.5 py-1.5 text-xs text-accent-strong">
+                      <span className="mt-px shrink-0 font-extrabold">AI</span>
+                      <span className="line-clamp-2">{a.ai_summary}</span>
+                    </p>
+                  ) : null}
                   <p className="mt-1.5 text-xs text-ink-soft">
                     {ARTEFACT_TYPE_LABELS[a.type]} · {a.version} ·{" "}
                     {timeAgo(a.created_at)}
                     {a.file_name ? ` · ${a.file_name}` : ""}
                   </p>
+                  {internal && isFile && !a.ai_summary ? (
+                    <form action={reingestArtefact.bind(null, a.id, id)}>
+                      <button className="mt-1.5 text-xs font-bold text-accent hover:underline">
+                        Summarise with AI
+                      </button>
+                    </form>
+                  ) : null}
                 </div>
                 {internal ? (
                   <form action={deleteArtefact.bind(null, a.id, id)}>

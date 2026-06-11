@@ -3,29 +3,47 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile, isInternal } from "@/lib/auth";
 import { PageHeader, ProgressBar, RagBadge, StatusBadge, EmptyState } from "@/components/ui";
 import { formatDate, timeAgo } from "@/lib/labels";
-import type { Project, StatusReport } from "@/lib/types";
+import ActivityFeed, { type ActivityRow } from "@/components/ActivityFeed";
+import type { Milestone, Project, StatusReport } from "@/lib/types";
 
 export default async function DashboardPage() {
   const profile = await getProfile();
   const supabase = await createClient();
 
-  const [{ data: projects }, { data: reports }, { data: artefacts }] =
-    await Promise.all([
-      supabase
-        .from("projects")
-        .select("*")
-        .order("updated_at", { ascending: false }),
-      supabase
-        .from("status_reports")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(5),
-      supabase
-        .from("artefacts")
-        .select("id, title, type, project_id, created_at")
-        .order("created_at", { ascending: false })
-        .limit(5),
-    ]);
+  const [
+    { data: projects },
+    { data: reports },
+    { data: artefacts },
+    { data: milestones },
+    { data: activity },
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("*")
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("status_reports")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("artefacts")
+      .select("id, title, type, project_id, created_at")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("milestones")
+      .select("*")
+      .neq("status", "done")
+      .not("due_date", "is", null)
+      .order("due_date", { ascending: true })
+      .limit(6),
+    supabase
+      .from("activity")
+      .select("id, kind, summary, created_at, project_id, profiles:actor(full_name)")
+      .order("created_at", { ascending: false })
+      .limit(8),
+  ]);
 
   const all = (projects ?? []) as Project[];
   const active = all.filter((p) => p.status !== "completed");
@@ -148,6 +166,47 @@ export default async function DashboardPage() {
 
         <section>
           <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
+            Upcoming milestones
+          </h2>
+          <div className="card divide-y divide-line">
+            {(milestones ?? []).length === 0 ? (
+              <p className="px-4 py-6 text-sm text-ink-soft">
+                No upcoming milestones.
+              </p>
+            ) : (
+              ((milestones ?? []) as Milestone[]).map((m) => {
+                const overdue =
+                  m.due_date !== null &&
+                  new Date(m.due_date) < new Date(new Date().toDateString());
+                return (
+                  <Link
+                    key={m.id}
+                    href={`/projects/${m.project_id}`}
+                    className="flex items-center gap-3 px-4 py-3 transition hover:bg-canvas"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold">{m.title}</p>
+                      <p className="truncate text-xs text-ink-soft">
+                        {projectName(m.project_id)}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-xs font-bold ${
+                        overdue ? "text-rag-red" : "text-ink-soft"
+                      }`}
+                    >
+                      {formatDate(m.due_date)}
+                      {overdue ? " · overdue" : ""}
+                    </span>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
             Recent artefacts
           </h2>
           <div className="card divide-y divide-line">
@@ -171,6 +230,22 @@ export default async function DashboardPage() {
                 </Link>
               ))
             )}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
+            Recent activity
+          </h2>
+          <div className="card">
+            <ActivityFeed
+              items={((activity ?? []) as unknown as (ActivityRow & {
+                project_id: string;
+              })[]).map((a) => ({
+                ...a,
+                projectName: projectName(a.project_id),
+              }))}
+            />
           </div>
         </section>
       </div>

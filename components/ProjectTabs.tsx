@@ -8,6 +8,7 @@ const TABS = [
   { segment: "reports", label: "Reports" },
   { segment: "artefacts", label: "Artefacts" },
   { segment: "decisions", label: "Decisions" },
+  { segment: "risks", label: "Risks" },
   { segment: "knowledge", label: "Knowledge" },
 ];
 
@@ -29,7 +30,7 @@ export default function ProjectTabs({ projectId }: { projectId: string }) {
               href={href}
               className={`whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-bold transition ${
                 active
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-canvas"
                   : "text-ink-soft hover:text-ink"
               }`}
             >

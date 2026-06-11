@@ -54,6 +54,18 @@ const TOOLS: Anthropic.Tool[] = [
       required: ["project_id"],
     },
   },
+  {
+    name: "read_artefact",
+    description:
+      "Read the AI-extracted text content of an uploaded artefact (document, deck, image). Use after search_hub or get_project_details returns an artefact whose contents you need — e.g. to answer detailed questions about a solution design or BRD. Returns nothing useful for link-only artefacts.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        artefact_id: { type: "string", description: "Artefact id" },
+      },
+      required: ["artefact_id"],
+    },
+  },
 ];
 
 async function runTool(
@@ -74,7 +86,7 @@ async function runTool(
 
   if (name === "get_project_details") {
     const projectId = String(input.project_id ?? "");
-    const [project, members, knowledge, reports, decisions, artefacts] =
+    const [project, members, knowledge, reports, decisions, artefacts, milestones, risks] =
       await Promise.all([
         supabase.from("projects").select("*").eq("id", projectId).single(),
         supabase
@@ -98,9 +110,18 @@ async function runTool(
           .order("decided_on", { ascending: false }),
         supabase
           .from("artefacts")
-          .select("title, description, type, version, external_url, file_name, created_at")
+          .select("id, title, description, ai_summary, type, version, external_url, file_name, created_at")
           .eq("project_id", projectId)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("milestones")
+          .select("title, description, due_date, status")
+          .eq("project_id", projectId)
+          .order("due_date"),
+        supabase
+          .from("risks")
+          .select("title, description, severity, likelihood, status, owner, mitigation")
+          .eq("project_id", projectId),
       ]);
     if (!project.data) return "Project not found or not accessible.";
     return JSON.stringify({
@@ -110,6 +131,30 @@ async function runTool(
       recent_reports: reports.data ?? [],
       decisions: decisions.data ?? [],
       artefacts: artefacts.data ?? [],
+      milestones: milestones.data ?? [],
+      risks: risks.data ?? [],
+    });
+  }
+
+  if (name === "read_artefact") {
+    const { data } = await supabase
+      .from("artefacts")
+      .select("title, type, file_name, external_url, ai_summary, content_text")
+      .eq("id", String(input.artefact_id ?? ""))
+      .single();
+    if (!data) return "Artefact not found or not accessible.";
+    if (!data.content_text && !data.ai_summary) {
+      return JSON.stringify({
+        ...data,
+        note: "No extracted content available — this is a link-only artefact or its file hasn't been processed.",
+      });
+    }
+    return JSON.stringify({
+      title: data.title,
+      type: data.type,
+      file_name: data.file_name,
+      ai_summary: data.ai_summary,
+      content_text: (data.content_text ?? "").slice(0, 30000),
     });
   }
 
@@ -119,7 +164,12 @@ async function runTool(
 
     let artefactsQuery = supabase
       .from("artefacts")
-      .select("project_id, title, description, type, version, external_url, file_name")
+      .select("id, project_id, title, description, ai_summary, type, version, external_url, file_name")
+      .textSearch("search", query, { type: "websearch" })
+      .limit(10);
+    let reportsQuery = supabase
+      .from("status_reports")
+      .select("project_id, title, period, rag, summary, created_at")
       .textSearch("search", query, { type: "websearch" })
       .limit(10);
     let decisionsQuery = supabase
@@ -134,17 +184,20 @@ async function runTool(
       .limit(10);
     if (projectId) {
       artefactsQuery = artefactsQuery.eq("project_id", projectId);
+      reportsQuery = reportsQuery.eq("project_id", projectId);
       decisionsQuery = decisionsQuery.eq("project_id", projectId);
       knowledgeQuery = knowledgeQuery.eq("project_id", projectId);
     }
 
-    const [artefacts, decisions, knowledge] = await Promise.all([
+    const [artefacts, reports, decisions, knowledge] = await Promise.all([
       artefactsQuery,
+      reportsQuery,
       decisionsQuery,
       knowledgeQuery,
     ]);
     return JSON.stringify({
       artefacts: artefacts.data ?? [],
+      status_reports: reports.data ?? [],
       decisions: decisions.data ?? [],
       knowledge: knowledge.data ?? [],
     });
@@ -218,9 +271,9 @@ export async function POST(request: Request) {
 
 The user is ${profile?.full_name || "a user"} (${isInternal ? "internal team member" : `client user${profile?.organisation ? ` at ${profile.organisation}` : ""}`}).
 ${body.projectId ? `The user is currently looking at project id ${body.projectId} — scope answers to it unless they ask about something else.` : ""}
-${isInternal ? "Internal users often want cross-project insight and reuse: prior solutions, architectures, decisions and lessons learned from past projects. Use search_hub generously to surface them." : "Client users should get clear, jargon-light answers about their own projects only."}
+${isInternal ? "Internal users often want cross-project insight and reuse: prior solutions, architectures, decisions, risks and lessons learned from past projects. Use search_hub generously to surface them, and read_artefact when document contents would sharpen the answer." : "Client users should get clear, jargon-light answers about their own projects only."}
 
-Ground every factual claim in tool results from this conversation — if the tools return nothing relevant, say so plainly rather than guessing. Answers are read on mobile: lead with the answer, keep it tight, use short paragraphs or simple dash lists, no tables. When you reference a document or decision, name it so the user can find it in the hub.`;
+Ground every factual claim in tool results from this conversation — if the tools return nothing relevant, say so plainly rather than guessing. Answers are read on mobile: lead with the answer, keep it tight, use short paragraphs or simple markdown (bold, dash lists) — never tables. When you reference a document, decision or report, name it so the user can find it in the hub.`;
 
   const anthropic = new Anthropic();
   const messages: Anthropic.MessageParam[] = body.messages.map((m) => ({

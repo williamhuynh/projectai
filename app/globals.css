@@ -22,6 +22,29 @@
   --color-rag-red-soft: #fee2e2;
 }
 
+/* Dark mode — token overrides follow the system preference. Utilities all
+   reference these variables, so the whole app flips with them. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ink: #e7eaee;
+    --color-ink-soft: #98a2b3;
+    --color-canvas: #0e1116;
+    --color-surface: #171c24;
+    --color-line: #262d38;
+
+    --color-accent: #0d9488;
+    --color-accent-strong: #5eead4;
+    --color-accent-soft: #11403c;
+
+    --color-rag-green: #4ade80;
+    --color-rag-green-soft: #132b1d;
+    --color-rag-amber: #fbbf24;
+    --color-rag-amber-soft: #2e2410;
+    --color-rag-red: #f87171;
+    --color-rag-red-soft: #331717;
+  }
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }
@@ -44,7 +67,7 @@ body {
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition hover:bg-accent-strong active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition hover:opacity-90 active:scale-[0.98] disabled:opacity-50;
 }
 
 .btn-secondary {

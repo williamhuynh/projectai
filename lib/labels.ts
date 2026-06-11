@@ -30,6 +30,26 @@ export const KNOWLEDGE_SECTION_LABELS: Record<KnowledgeSection, string> = {
   other: "Other",
 };
 
+export const MILESTONE_STATUS_LABELS: Record<
+  "upcoming" | "in_progress" | "done" | "slipped",
+  string
+> = {
+  upcoming: "Upcoming",
+  in_progress: "In progress",
+  done: "Done",
+  slipped: "Slipped",
+};
+
+export const RISK_SEVERITY_LABELS: Record<
+  "low" | "medium" | "high" | "critical",
+  string
+> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
+};
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("en-GB", {

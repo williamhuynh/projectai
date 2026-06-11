@@ -3,7 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { ARTEFACT_TYPE_LABELS, KNOWLEDGE_SECTION_LABELS } from "@/lib/labels";
-import type { Artefact, Decision, KnowledgeEntry, Project } from "@/lib/types";
+import type {
+  Artefact,
+  Decision,
+  KnowledgeEntry,
+  Project,
+  Risk,
+  StatusReport,
+} from "@/lib/types";
 
 export const metadata = { title: "Search" };
 
@@ -21,10 +28,12 @@ export default async function SearchPage({
   let artefacts: Artefact[] = [];
   let decisions: Decision[] = [];
   let knowledge: KnowledgeEntry[] = [];
+  let reports: StatusReport[] = [];
+  let risks: Risk[] = [];
   let projectIndex = new Map<string, string>();
 
   if (query) {
-    const [p, a, d, k, allProjects] = await Promise.all([
+    const [p, a, d, k, r, rk, allProjects] = await Promise.all([
       supabase
         .from("projects")
         .select("*")
@@ -45,19 +54,44 @@ export default async function SearchPage({
         .select("*")
         .textSearch("search", query, { type: "websearch" })
         .limit(15),
+      supabase
+        .from("status_reports")
+        .select("*")
+        .textSearch("search", query, { type: "websearch" })
+        .limit(10),
+      supabase
+        .from("risks")
+        .select("*")
+        .textSearch("search", query, { type: "websearch" })
+        .limit(10),
       supabase.from("projects").select("id, name"),
     ]);
     projects = (p.data ?? []) as Project[];
     artefacts = (a.data ?? []) as Artefact[];
     decisions = (d.data ?? []) as Decision[];
     knowledge = (k.data ?? []) as KnowledgeEntry[];
+    reports = (r.data ?? []) as StatusReport[];
+    risks = (rk.data ?? []) as Risk[];
     projectIndex = new Map(
       (allProjects.data ?? []).map((row) => [row.id as string, row.name as string])
     );
   }
 
+  // `allProjects` only returns rows the user can see, so missing names mean
+  // the parent project itself is out of scope — hide those results.
+  artefacts = artefacts.filter((x) => projectIndex.has(x.project_id));
+  decisions = decisions.filter((x) => projectIndex.has(x.project_id));
+  knowledge = knowledge.filter((x) => projectIndex.has(x.project_id));
+  reports = reports.filter((x) => projectIndex.has(x.project_id));
+  risks = risks.filter((x) => projectIndex.has(x.project_id));
+
   const total =
-    projects.length + artefacts.length + decisions.length + knowledge.length;
+    projects.length +
+    artefacts.length +
+    decisions.length +
+    knowledge.length +
+    reports.length +
+    risks.length;
 
   return (
     <>
@@ -159,6 +193,50 @@ export default async function SearchPage({
                     <p className="text-sm font-bold">{d.title}</p>
                     <p className="line-clamp-1 text-xs text-ink-soft">
                       {d.decision} · {projectIndex.get(d.project_id)}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {reports.length > 0 ? (
+            <section>
+              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
+                Status reports
+              </h2>
+              <div className="card divide-y divide-line">
+                {reports.map((r) => (
+                  <Link
+                    key={r.id}
+                    href={`/projects/${r.project_id}/reports/${r.id}`}
+                    className="block px-4 py-3 transition hover:bg-canvas"
+                  >
+                    <p className="text-sm font-bold">{r.title}</p>
+                    <p className="line-clamp-1 text-xs text-ink-soft">
+                      {r.summary} · {projectIndex.get(r.project_id)}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {risks.length > 0 ? (
+            <section>
+              <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-ink-soft">
+                Risks
+              </h2>
+              <div className="card divide-y divide-line">
+                {risks.map((r) => (
+                  <Link
+                    key={r.id}
+                    href={`/projects/${r.project_id}/risks`}
+                    className="block px-4 py-3 transition hover:bg-canvas"
+                  >
+                    <p className="text-sm font-bold">{r.title}</p>
+                    <p className="line-clamp-1 text-xs text-ink-soft">
+                      {r.severity} · {r.status} · {projectIndex.get(r.project_id)}
                     </p>
                   </Link>
                 ))}

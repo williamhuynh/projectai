@@ -110,7 +110,7 @@ export function Avatar({ name }: { name: string }) {
     .join("")
     .toUpperCase();
   return (
-    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">
+    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-canvas">
       {initials || "?"}
     </span>
   );
